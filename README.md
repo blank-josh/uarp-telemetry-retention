@@ -40,7 +40,7 @@ The detectors are evaluated on a later held-out period. The experiment uses chro
 
 ## Dataset setup
 
-The primary dataset configured in the project is SKAB. An optional pump-sensor dataset can also be configured.
+The primary dataset configured in the project is SKAB. An optional pump-sensor dataset can also be configured. The tracked `data/skab/` and `data/pump/` folders are placeholders; the actual datasets are not included and must be obtained separately.
 
 Expected layout:
 
