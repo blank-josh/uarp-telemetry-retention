@@ -1,122 +1,64 @@
-<div align="center">
+# UARP: Utility-Aware Retention for Telemetry Streams
 
-# UARP: Utility-Aware Retention for Time-Series Telemetry
+> Evaluating bounded-buffer retention policies by their effect on downstream anomaly detection.
 
-### Retain the data that matters when storage is limited.
+UARP studies how a telemetry buffer's retention strategy affects the quality of models trained on the samples that survive eviction. Instead of measuring retained record utility alone, the project carries retained samples forward into downstream anomaly and classification detectors.
 
-An experimental framework for evaluating bounded-buffer retention policies on labelled time-series data, with downstream anomaly-detection performance used to assess the value of retained samples.
+## Retention policies
 
-[Methodology](#experimental-protocol) · [Setup](#getting-started) · [Configuration](#configuration) · [Outputs](#outputs)
+The documented experiment compares:
 
-</div>
-
----
-
-## Overview
-
-Time-series monitoring systems can generate more telemetry than an edge device or bounded buffer can store. Conventional eviction strategies such as FIFO and LRU use arrival order or access history, but these signals do not necessarily reflect the analytical value of a sample.
-
-UARP investigates whether utility-aware retention can preserve samples that are more useful for downstream monitoring and anomaly detection.
-
-The framework compares multiple retention strategies and evaluates the retained data by training downstream detectors on the buffer and testing them on a later, held-out period.
-
-## Retention Policies
-
-The current implementation includes:
-
-- FIFO
-- LIFO
+- FIFO and LIFO
 - Random eviction
-- Reservoir sampling
-- Time-stratified retention
+- Reservoir sampling and time-stratified retention
 - A-Res weighted reservoir sampling
-- Value-biased retention
-- Utility-aware retention
-- Stratified utility retention
-- Tuned utility-aware retention
+- ValueBiased and UtilityAware policies
+- StratifiedUtility and UtilityAware-Tuned variants
 
-## Evaluation
+## Downstream evaluation
 
-The experiment evaluates more than the number of anomalies retained. It also measures how well the retained buffer supports downstream detectors.
+For each policy, the retained buffer is used to train downstream detectors, including:
 
-Depending on the configured run, outputs include:
+- Isolation Forest
+- Random Forest
+- Robust z-score baseline
 
-- Anomaly recall and event coverage
-- Wasserstein distribution distance
-- Isolation Forest AUPRC
-- Random Forest AUPRC
-- Robust-z F1
-- Performance relative to the full stream
-- Runtime and system measurements
-- Ablation and statistical-significance results
+The detectors are evaluated on a later held-out period. The experiment uses chronological stream, validation, and test partitions to reduce temporal leakage.
 
-## Experimental Protocol
+## Dataset setup
 
-The stream is divided chronologically:
+The primary dataset configured in the project is SKAB. An optional pump-sensor dataset can also be configured.
 
-| Partition | Share | Purpose |
-|---|---:|---|
-| Stream (S) | 60% | Policies process the incoming stream |
-| Validation (V) | 15% | Utility-weight tuning |
-| Test (T) | 25% | Final downstream evaluation |
+Expected layout:
 
-The policy does not receive test labels. Scalers and downstream detectors are fitted using retained training-stream data, and the held-out test period is reserved for final evaluation.
+```text
+data/
+├── skab/             # Extracted SKAB dataset files
+└── pump/
+    └── sensor.csv    # Optional second dataset
+```
 
-A sample's anomaly, deviation, and rarity components are computed at arrival and frozen; the recency component decays with age. This is a design choice of the current implementation.
+Dataset paths, column names, and label values are configured in `config.py` under `DATASET_CONFIGS`. Dataset selection is controlled through `DATASETS` or the command-line interface.
 
-## Getting Started
+## Installation
 
-### Requirements
-
-- Python 3.10+
-- pip
-
-### Installation
+Python 3.10+ is recommended.
 
 ```bash
 git clone https://github.com/blank-josh/uarp-telemetry-retention.git
 cd uarp-telemetry-retention
-
 python -m venv .venv
-```
 
-Activate the environment:
-
-```bash
 # Windows
-.venv\Scripts\activate
+.venv\\Scripts\\activate
 
 # macOS / Linux
 source .venv/bin/activate
-```
 
-Install dependencies:
-
-```bash
 pip install -r requirements.txt
 ```
 
-### Add a Dataset
-
-The default configuration uses the SKAB dataset. Download and extract the dataset into:
-
-```text
-data/
-└── skab/
-    └── ... CSV files ...
-```
-
-CSV files are discovered recursively under the configured dataset directory.
-
-An optional pump-sensor dataset can be placed at:
-
-```text
-data/pump/sensor.csv
-```
-
-Review `config.py` to confirm dataset paths, timestamp columns, label columns, positive label values, feature selection, and the datasets selected for a run.
-
-### Run Experiments
+## Run
 
 Quick smoke test:
 
@@ -124,58 +66,35 @@ Quick smoke test:
 python run_all.py --fast
 ```
 
-Full configured experiment:
+Full experiment suite:
 
 ```bash
 python run_all.py
 ```
 
-Run selected datasets:
+The full run is documented as a multi-seed evaluation across buffer sizes, ablations, tuning, and timing. It may be computationally intensive.
 
-```bash
-python run_all.py --dataset skab
-```
+## Evaluation protocol
 
-The full run uses the seed count and experiment settings defined in `config.py`. Review those settings before starting longer experiments.
+The documented safeguards include:
 
-## Configuration
-
-Most experiment settings are centralized in `config.py`, including:
-
-- Dataset selection and file locations
-- Timestamp and label column names
-- Feature selection and excluded leakage-prone columns
-- Chronological split ratios
-- Retention buffer ratios
-- Random seeds and experiment controls
-- Utility scorer and policy weights
-
-This keeps dataset-specific adjustments separate from the main experiment runner.
+- Chronological split into stream (60%), validation (15%), and test (25%) periods.
+- Retention policies are label-free and do not receive target labels.
+- Scalers and detectors are fitted using retained data only.
+- The final test period is reserved for final evaluation.
+- Importance-related components are computed at arrival and frozen; the recency term decays with age.
 
 ## Outputs
 
-Results are written under `results/<dataset>/`. Depending on the experiment, generated artifacts include:
+The project documents CSV, JSON, LaTeX table, log, and plot outputs under `results/<dataset>/`, including main metrics, per-capacity metrics, ablations, weight tuning, significance tests, and per-run records.
 
-- `runs_all.csv` — individual experiment runs
-- `metrics_main.csv` and `metrics_by_K.csv` — aggregated metrics
-- `ablation.csv` — utility-component ablation results
-- `weight_tuning.csv` — validation tuning output
-- `significance.csv` — statistical comparisons
-- `systems.csv` — system/runtime measurements
-- `results.json` and `RESULTS_SUMMARY.txt` — structured and text summaries
-- `fig_*.png` — generated plots
+## Methodological safeguards
 
-## Reproducibility and Limitations
-
-- Dataset files are not bundled; obtain them from their respective sources and follow their terms.
-- The configured access and scoring assumptions are experimental choices, not evidence of production access patterns.
-- Results depend on dataset selection, configuration, random seeds, and downstream detector settings.
-- Retention quality on a benchmark does not by itself establish suitability for a deployed edge system.
-
-## Contributing
-
-Issues, methodological feedback, and pull requests are welcome. Please document changes to the experimental protocol so results remain interpretable.
+- Keep target labels out of the retention policy.
+- Preserve chronological ordering and do not tune against the final test period.
+- Report dataset, buffer size, seed, and policy configuration alongside metrics.
+- Rerun the experiment suite before quoting performance values.
 
 ## License
 
-No license is currently specified in this repository. Unless a license is added, standard copyright restrictions apply.
+No license file is currently listed. Add an explicit license before granting reuse or redistribution rights.
