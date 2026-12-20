@@ -1,4 +1,17 @@
+<div align="center">
+
 # UARP: Utility-Aware Retention for Telemetry Streams
+
+### A project exploring practical engineering and software solutions.
+
+> Evaluating bounded-buffer retention policies by their effect on downstream anomaly detection.
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![IoT](https://img.shields.io/badge/Domain-IoT%20Telemetry-0F9D58)](#overview) [![Research](https://img.shields.io/badge/Project-Research-6A5ACD)](#experimental-protocol)
+
+[Overview](#overview) • [Retention Policies](#retention-policies) • [Experiments](#experimental-protocol) • [Setup](#getting-started)
+
+</div>
+P: Utility-Aware Retention for Telemetry Streams
 
 > Evaluating bounded-buffer retention policies by their effect on downstream anomaly detection.
 
